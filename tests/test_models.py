@@ -67,7 +67,37 @@ def test_claude_routes_reject_strict_tool_schemas(model_name: str) -> None:
 
 @pytest.mark.parametrize(
     "model_name",
-    ["openai/gpt-5.4", "gpt-5.4", "gemini/gemini-3.1-pro-preview"],
+    [
+        "gpt-5.5",
+        "chatgpt/gpt-5.4",
+        "litellm/openai/gpt-5.4-pro",
+        "azure_ai/gpt-5.5-pro",
+        "bedrock_mantle/openai.gpt-5.5",
+        "anthropic/claude-opus-5",
+        "anthropic/claude-opus-4-8",
+        "anthropic.claude-opus-4-8",
+        "anthropic/claude-opus-4-7",
+        "anthropic/claude-fable-5",
+        "anthropic/claude-sonnet-5",
+        "vertex_ai/claude-sonnet-5@default",
+        "vertex_ai/claude-sonnet-4-6@default",
+        "any-llm/anthropic/claude-sonnet-4-6",
+        "vertex_ai/gemini-3.1-pro-preview",
+        "openrouter/google/gemini-3.1-pro-preview",
+        "deepseek/deepseek-v4-pro",
+        "deepseek/deepseek-r1-0528",
+        "deepseek/deepseek-reasoner",
+        "dashscope/qwen3-max-2026-01-23",
+        "qwen3.7-max",
+        "dashscope/qwen3.8-max",
+        "moonshot/kimi-k2.6",
+        "kimi-k2.7-code",
+        "moonshot/kimi-k3",
+        "xai/grok-4",
+        "xai/grok-4.5",
+        "openrouter/x-ai/grok-4",
+        "xai/grok-3",
+    ],
 )
 def test_other_routes_keep_strict_tool_schemas(model_name: str) -> None:
     assert supports_strict_tool_schemas(model_name)
