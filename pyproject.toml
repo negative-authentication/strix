@@ -274,6 +274,14 @@ ignore = [
 # Backend factories import their backend's deps lazily so deployments
 # that pick a different backend don't need every backend's libs installed.
 "strix/runtime/backends.py" = ["PLC0415"]
+# SwarmState kernel binding: struct names must match kernel.h (N801), ctypes
+# alias follows the upstream binding (N812), lazy loads avoid circular imports
+# between sskernel.wire <-> agents.factory and keep the binding importable
+# standalone (PLC0415), custom exception keeps the upstream name (N818).
+"strix/sskernel/binding.py" = ["N801", "N812", "N818", "PLC0415"]
+"strix/sskernel/tools.py" = ["PLC0415"]
+"strix/sskernel/learning.py" = ["PLC0415"]
+"tests/test_sskernel.py" = ["PLC0415"]
 "strix/runtime/docker_client.py" = [
     "TC002",  # Manifest, Container imported for annotations
     "TC003",  # uuid imported for annotation

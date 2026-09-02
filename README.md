@@ -88,6 +88,12 @@ export STRIX_LLM="vercel_ai_gateway/zai/glm-5.3"   # Vercel AI Gateway
 # export STRIX_LLM="openrouter/z-ai/glm-5.3"       # OpenRouter
 export LLM_API_KEY="your-api-key"
 
+# ...or switch/persist the model without touching your shell:
+strix llm get             # show the resolved model and its source
+strix llm set deepseek/deepseek-v4-flash
+strix llm list            # models strix recommends
+strix llm unset           # back to the SDK/provider default
+
 # Run your first security assessment
 strix --target ./app-directory
 ```

@@ -354,6 +354,22 @@ async def run_strix_scan(
     ):
         configure_sdk_api_route(resolved_model, settings)
     logger.info("LLM model resolved: %s", resolved_model)
+
+    # SwarmState integration: kernel tools + self-learning (idempotent).
+    from strix.sskernel.wire import (
+        install as ss_install,
+    )
+    from strix.sskernel.wire import (
+        record_run_outcome as ss_record_run_outcome,
+    )
+    from strix.sskernel.wire import (
+        set_target_roots as ss_set_target_roots,
+    )
+
+    ss_install()
+    ss_set_target_roots(local_sources)
+    scan_mode = str(scan_config.get("scan_mode") or "deep")
+    scan_targets = scan_config.get("targets") or []
     chat_completions_tools = uses_chat_completions_tool_schema(resolved_model, settings)
     strict_tool_schemas = supports_strict_tool_schemas(resolved_model, settings.llm.api_base)
     if not strict_tool_schemas:
@@ -794,6 +810,15 @@ async def run_strix_scan(
                     scan_id,
                     str(final)[:300],
                 )
+        ss_record_run_outcome(
+            scan_id=scan_id,
+            local_sources=local_sources,
+            targets=scan_targets,
+            scan_mode=scan_mode,
+            model=resolved_model,
+            ok=result is not None,
+            note="scan completed" if result is not None else "scan ended without result",
+        )
         return result  # noqa: TRY300
     except BudgetExceededError as exc:
         logger.info("Scan %s stopped: %s", scan_id, exc)
@@ -801,6 +826,15 @@ async def run_strix_scan(
         if root_id is not None:
             with contextlib.suppress(Exception):
                 await coordinator.set_status(root_id, "stopped")
+        ss_record_run_outcome(
+            scan_id=scan_id,
+            local_sources=local_sources,
+            targets=scan_targets,
+            scan_mode=scan_mode,
+            model=resolved_model,
+            ok=False,
+            note=f"budget exceeded: {exc}",
+        )
         return None
     except RateLimitError as exc:
         logger.warning(
@@ -814,18 +848,45 @@ async def run_strix_scan(
         if root_id is not None:
             with contextlib.suppress(Exception):
                 await coordinator.set_status(root_id, "stopped")
+        ss_record_run_outcome(
+            scan_id=scan_id,
+            local_sources=local_sources,
+            targets=scan_targets,
+            scan_mode=scan_mode,
+            model=resolved_model,
+            ok=False,
+            note=f"rate limited: {exc}",
+        )
         return None
     except (asyncio.CancelledError, KeyboardInterrupt):
         logger.info("Scan %s interrupted by the user", scan_id)
         if root_id is not None:
             with contextlib.suppress(Exception):
                 await coordinator.set_status(root_id, "running")
+        ss_record_run_outcome(
+            scan_id=scan_id,
+            local_sources=local_sources,
+            targets=scan_targets,
+            scan_mode=scan_mode,
+            model=resolved_model,
+            ok=False,
+            note="interrupted by user",
+        )
         raise
     except BaseException:
         logger.exception("Strix scan %s failed", scan_id)
         if root_id is not None:
             with contextlib.suppress(Exception):
                 await coordinator.set_status(root_id, "failed")
+        ss_record_run_outcome(
+            scan_id=scan_id,
+            local_sources=local_sources,
+            targets=scan_targets,
+            scan_mode=scan_mode,
+            model=resolved_model,
+            ok=False,
+            note="scan failed",
+        )
         raise
     finally:
         coordinator.action_approvals.block_pending()

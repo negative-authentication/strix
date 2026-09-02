@@ -94,6 +94,9 @@ schema.graphql
 
 .opencode/
 
+# SwarmState kernel library (built artifact; make ss-kernel-lib)
+/strix/sskernel/lib/
+
 # Root-only local data and reference checkouts
 /.benchmarks/
 /references/

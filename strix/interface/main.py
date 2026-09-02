@@ -469,7 +469,12 @@ def main() -> None:
 
         sys.exit(run_cloud(sys.argv[2:]))
 
-    start_import_warmup()
+    # `strix llm …` inspects/changes the model (STRIX_LLM) and exits; it needs
+    # no target, Docker, or scan setup either.
+    if len(sys.argv) > 1 and sys.argv[1] == "llm":
+        from strix.interface.llm_cli import run_llm
+
+        sys.exit(run_llm(sys.argv[2:]))
 
     args = parse_arguments()
     _fall_back_to_headless(args)

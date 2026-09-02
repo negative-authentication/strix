@@ -12,7 +12,9 @@ Public surface:
 """
 
 from strix.config.loader import (
+    active_config_path,
     apply_config_override,
+    invalidate_settings_cache,
     load_settings,
     persist_current,
 )
@@ -37,7 +39,9 @@ __all__ = [
     "RuntimeSettings",
     "Settings",
     "TelemetrySettings",
+    "active_config_path",
     "apply_config_override",
+    "invalidate_settings_cache",
     "load_settings",
     "persist_current",
 ]

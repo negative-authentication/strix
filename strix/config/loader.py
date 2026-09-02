@@ -61,6 +61,20 @@ def apply_config_override(path: Path) -> None:
     logger.info("config override applied: %s", path)
 
 
+def active_config_path() -> Path:
+    """Return the JSON config file currently in effect (override or default)."""
+    return _override or _DEFAULT_PATH
+
+
+def invalidate_settings_cache() -> None:
+    """Drop the memoized :class:`Settings` so the next load re-resolves.
+
+    Use after editing the active config file on disk (e.g. ``strix llm set``).
+    """
+    global _cached  # noqa: PLW0603
+    _cached = None
+
+
 def persist_current() -> None:
     """Merge currently-set env vars into the active config file (0o600).
 

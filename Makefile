@@ -101,3 +101,20 @@ tui-test:
 
 tui-lint:
 	cd strix/interface/tui && test -z "$$(gofmt -l .)" && go vet ./...
+
+ss-kernel-lib:
+	@echo "🧠 Copying the SwarmState C kernel (libswarmstate.so) into the package..."
+	@if [ -n "$$SWARMSTATE_DIR" ] && [ -f "$$SWARMSTATE_DIR/libswarmstate.so" ]; then \
+		cp "$$SWARMSTATE_DIR/libswarmstate.so" strix/sskernel/lib/; \
+	else \
+		SWARMSTATE_DIR="$${SWARMSTATE_DIR:-$$HOME/Projects/internal.source/02-tools/swarmstate}"; \
+		if [ -f "$$SWARMSTATE_DIR/libswarmstate.so" ]; then \
+			cp "$$SWARMSTATE_DIR/libswarmstate.so" strix/sskernel/lib/; \
+		else \
+			echo "libswarmstate.so not found at $$SWARMSTATE_DIR — build it first (make in the SwarmState repo) or set SWARMSTATE_DIR." >&2; exit 1; \
+		fi; \
+	fi
+	@echo "✅ Kernel bundled: strix/sskernel/lib/libswarmstate.so"
+
+ss-test:
+	uv run pytest tests/test_sskernel.py -q

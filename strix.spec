@@ -36,6 +36,13 @@ for asset in viewer_static.rglob('*'):
         rel_path = asset.relative_to(project_root)
         datas.append((str(asset), str(rel_path.parent)))
 
+# SwarmState C kernel (built artifact; make ss-kernel-lib). Skipped when
+# absent so the spec builds without it — kernel tools degrade gracefully.
+ss_kernel_lib = strix_root / 'sskernel' / 'lib' / 'libswarmstate.so'
+if ss_kernel_lib.is_file():
+    datas.append((str(ss_kernel_lib), 'strix/sskernel/lib'))
+    print(f'Bundling SwarmState kernel: {ss_kernel_lib}')
+
 datas += collect_data_files('tiktoken')
 datas += collect_data_files('tiktoken_ext')
 
