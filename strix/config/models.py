@@ -787,6 +787,7 @@ def configure_sdk_model_defaults(settings: Settings) -> None:
         set_default_openai_key(llm.api_key, use_for_tracing=False)
         _configure_litellm_default("api_key", llm.api_key)
         _mirror_api_key_to_provider_env(llm.model, llm.api_key)
+        _configure_xai_key(llm.model, llm.api_key)
     model = (llm.model or "").strip().lower()
     is_litellm_prefixed = "/" in model and not model.startswith("openai/")
     if llm.api_base or is_litellm_prefixed:
@@ -1089,6 +1090,18 @@ def _configure_litellm_default(name: str, value: str) -> None:
     import litellm
 
     setattr(litellm, name, value)
+
+
+def _configure_xai_key(model_name: str | None, api_key: str) -> None:
+    """Ensure xAI models get their provider-specific key (litellm.xai_key)."""
+    if not model_name or not api_key:
+        return
+    name = model_name.strip().lower()
+    if name.startswith("litellm/") or name.startswith("any-llm/"):
+        name = name.split("/", 1)[1]
+    if name.startswith("xai/") or name.startswith("x-ai/"):
+        import litellm
+        litellm.xai_key = api_key
 
 
 def uses_chat_completions_tool_schema(model_name: str, settings: Settings) -> bool:
