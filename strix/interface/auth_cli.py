@@ -1,8 +1,10 @@
-"""`strix auth` — ChatGPT subscription sign-in (login / status / logout).
+"""`strix auth` — ChatGPT subscription or Grok (xAI) OAuth sign-in.
 
-Signing in only stores OAuth tokens (``~/.strix/subscription-auth.json``); model
-selection stays with ``STRIX_LLM``. A ``chatgpt/<model>`` STRIX_LLM runs on the
-subscription.
+Supported providers:
+  chatgpt  — ChatGPT Plus/Pro subscription (codex backend)
+  grok     — xAI / Grok OAuth (uses litellm xai-oauth; tokens in ~/.config/litellm)
+
+Model selection via STRIX_LLM (e.g. chatgpt/... or xai/grok-4).
 """
 
 from __future__ import annotations
@@ -36,9 +38,10 @@ _CALLBACK_TIMEOUT_S = 300
 # flow (``codex.PROVIDER``), but users know it as ChatGPT, so that's what the
 # command and messaging say. ``codex`` is accepted as an alias.
 LOGIN_PROVIDER = "chatgpt"
-_ACCEPTED_PROVIDERS = frozenset({LOGIN_PROVIDER, codex.PROVIDER})
+LOGIN_PROVIDER_GROK = "grok"
+_ACCEPTED_PROVIDERS = frozenset({LOGIN_PROVIDER, LOGIN_PROVIDER_GROK, "xai", codex.PROVIDER})
 
-_USAGE = "Usage:\n  strix auth login chatgpt [--manual]\n  strix auth status\n  strix auth logout"
+_USAGE = "Usage:\n  strix auth login chatgpt [--manual]\n  strix auth login grok [--manual]\n  strix auth status\n  strix auth logout"
 
 
 def run_auth(argv: list[str]) -> int:
@@ -72,7 +75,7 @@ def _login(console: Console, argv: list[str]) -> int:
         "provider",
         nargs="?",
         default=LOGIN_PROVIDER,
-        help="Model provider to sign in with (default: chatgpt).",
+        help="Model provider to sign in with (chatgpt or grok/xai).",
     )
     parser.add_argument(
         "--manual",
@@ -84,13 +87,23 @@ def _login(console: Console, argv: list[str]) -> int:
     except SystemExit as exc:  # argparse already printed the message
         return int(exc.code or 2)
 
-    if args.provider.lower() not in _ACCEPTED_PROVIDERS:
+    provider = args.provider.lower()
+    if provider not in _ACCEPTED_PROVIDERS:
         console.print(
             f"[red]Unsupported provider:[/] {args.provider}. "
-            f"Only '{LOGIN_PROVIDER}' (ChatGPT subscription) is supported."
+            f"Supported: chatgpt, grok (xai)."
         )
         return 2
 
+    if provider in (LOGIN_PROVIDER, codex.PROVIDER):
+        return _login_chatgpt(console, manual=args.manual)
+    if provider in (LOGIN_PROVIDER_GROK, "xai"):
+        return _login_grok(console, manual=args.manual)
+    return 2
+
+
+def _login_chatgpt(console: Console, *, manual: bool) -> int:
+    """Original ChatGPT (codex) OAuth flow."""
     verifier, challenge = codex.generate_pkce()
     state = codex.create_state()
     authorize_url = codex.build_authorize_url(challenge, state)
@@ -103,7 +116,7 @@ def _login(console: Console, argv: list[str]) -> int:
     console.print()
 
     try:
-        record = _run_oauth_flow(console, authorize_url, verifier, state, manual=args.manual)
+        record = _run_oauth_flow(console, authorize_url, verifier, state, manual=manual)
     except codex.CodexAuthError as exc:
         return _fail(console, exc)
     except KeyboardInterrupt:
@@ -112,6 +125,36 @@ def _login(console: Console, argv: list[str]) -> int:
 
     codex.save_record(record)
     _print_success(console)
+    return 0
+
+
+def _login_grok(console: Console, *, manual: bool) -> int:
+    """Grok / xAI OAuth via LiteLLM authenticator."""
+    try:
+        from litellm.llms.xai.oauth import XAIOAuthAuthenticator
+    except Exception as exc:  # noqa: BLE001
+        console.print(f"[red]xAI OAuth support unavailable:[/] {exc}")
+        return 1
+
+    console.print()
+    console.print("[bold]Signing in with Grok[/] [dim](provider: xai / grok)[/]")
+    console.print(
+        "[dim]This uses your xAI account for Grok inference (OAuth, no static API key needed).[/]"
+    )
+    console.print()
+
+    try:
+        auth = XAIOAuthAuthenticator()
+        # login() performs browser OAuth (or manual if flagged); persists to litellm store
+        auth.login(force=False, no_browser=manual)
+    except KeyboardInterrupt:
+        console.print("\n[yellow]Sign-in cancelled.[/]")
+        return 130
+    except Exception as exc:  # noqa: BLE001
+        console.print(f"[red]Grok sign-in failed:[/] {exc}")
+        return 1
+
+    _print_grok_success(console)
     return 0
 
 
@@ -295,6 +338,31 @@ def _print_success(console: Console) -> None:
     text.append(" model (e.g. ", style="white")
     text.append("chatgpt/gpt-5.4", style="bold cyan")
     text.append(") — runs are billed to your ChatGPT plan.", style="white")
+    text.append("\n\n", style="white")
+    text.append("Run a scan as usual, e.g. ", style="white")
+    text.append("strix --target https://example.com", style="bold cyan")
+    console.print()
+    console.print(
+        Panel(
+            text,
+            title="[bold white]STRIX",
+            title_align="left",
+            border_style="#22c55e",
+            padding=(1, 2),
+        )
+    )
+    console.print()
+
+
+def _print_grok_success(console: Console) -> None:
+    text = Text()
+    text.append("Signed in with Grok (xAI OAuth)", style="bold #22c55e")
+    text.append("\n\n", style="white")
+    text.append("Set ", style="white")
+    text.append("STRIX_LLM", style="bold white")
+    text.append(" to ", style="white")
+    text.append("xai/grok-4", style="bold cyan")
+    text.append(" (or grok-3) — runs use your xAI OAuth session (no API key needed).", style="white")
     text.append("\n\n", style="white")
     text.append("Run a scan as usual, e.g. ", style="white")
     text.append("strix --target https://example.com", style="bold cyan")
