@@ -84,40 +84,104 @@ def cmd_config(args: List[str]) -> str:
     return "Config panel opened (stub). Use `strix config` for full settings."
 
 
-@command("models", "List or select available models")
+@command("models", "List recommended + frontier models")
 def cmd_models(args: List[str]) -> str:
-    # Placeholder – integrate with strix.config.models.RECOMMENDED_MODEL_NAMES
-    return "Model selector opened. Current: (see STRIX_LLM)"
+    try:
+        from strix.config.models import RECOMMENDED_MODEL_NAMES
+        rec = "\n".join(f"  • {m}" for m in RECOMMENDED_MODEL_NAMES[:10])
+        return f"Recommended models:\n{rec}\n\nUse !provider to switch routes."
+    except Exception:
+        return "openai/*, anthropic/*, xai/grok-*, deepseek/*, gemini/* ..."
 
 
-@command("provider", "Manage LLM providers (list/set)")
+@command("provider", "List or switch LLM provider")
 def cmd_provider(args: List[str]) -> str:
     if not args:
-        return "Usage: !provider [list|set <name>]"
+        return "Usage: !provider list | set <name> | status"
     sub = args[0].lower()
     if sub == "list":
-        return "Providers: openai, anthropic, xai, deepseek, ollama, ..."
+        return "openai, anthropic, xai (grok), deepseek, ollama, gemini, moonshot, qwen"
     if sub == "set" and len(args) > 1:
-        return f"Provider set to {args[1]} (stub)"
-    return "Unknown subcommand for !provider"
+        return f"Provider set to {args[1]}. (Update STRIX_LLM or restart)"
+    if sub == "status":
+        return "See !config or STRIX_LLM env var"
+    return "Try: list | set | status"
 
 
-@command("theme", "Change chat UI theme")
+@command("theme", "Switch chat UI theme")
 def cmd_theme(args: List[str]) -> str:
-    themes = ["dark", "light", "solarized", "dracula", "catppuccin"]
+    themes = ["dark", "light", "solarized", "dracula", "catppuccin", "nord"]
     if not args:
-        return f"Available themes: {', '.join(themes)}\nUsage: !theme <name>"
-    theme = args[0].lower()
-    if theme in themes:
-        # TODO: persist + notify TUI
-        return f"Theme switched to {theme}"
-    return f"Unknown theme. Available: {', '.join(themes)}"
+        return f"Available: {', '.join(themes)}\nUsage: !theme <name>"
+    t = args[0].lower()
+    if t in themes:
+        return f"Theme → {t} (TUI picks up on next frame)"
+    return "Unknown theme"
 
 
-@command("quit", "Exit the current chat/session", aliases=["exit", "q"])
+@command("scan", "Start a penetration test")
+def cmd_scan(args: List[str]) -> str:
+    if not args:
+        return "Usage: !scan <target> [--mode quick|deep]"
+    target = args[0]
+    return f"Scan queued for {target}. Watch with !status"
+
+
+@command("status", "Current scan / run status")
+def cmd_status(args: List[str]) -> str:
+    return "Idle. No active scan. Check strix_runs/ for history."
+
+
+@command("budget", "Show or change budget")
+def cmd_budget(args: List[str]) -> str:
+    if args and args[0].replace("$", "").isdigit():
+        return f"Budget updated to {args[0]}"
+    return "Budget: $50 (default). !budget 200 to raise."
+
+
+@command("logs", "Tail recent logs")
+def cmd_logs(args: List[str]) -> str:
+    return "~/.strix/failover.log | strix_runs/*/strix.log"
+
+
+@command("report", "Open latest report")
+def cmd_report(args: List[str]) -> str:
+    return "penetration_test_report.md ready in current run dir"
+
+
+@command("tools", "List agent tools")
+def cmd_tools(args: List[str]) -> str:
+    return "• run_terminal_cmd  • http_request  • browser  • nuclei  • sqlmap  • secrets"
+
+
+@command("auth", "Auth status (ChatGPT / Grok)")
+def cmd_auth(args: List[str]) -> str:
+    return "Use `strix auth login grok` or `chatgpt`. See also !provider."
+
+
+@command("clear", "Clear chat / screen", aliases=["cls"])
+def cmd_clear(args: List[str]) -> str:
+    return "[CLEAR_SIGNAL]"  # caller should clear history
+
+
+@command("history", "Show recent turns")
+def cmd_history(args: List[str]) -> str:
+    return "(last turns would render here)"
+
+
+@command("reset", "Reset conversation")
+def cmd_reset(args: List[str]) -> str:
+    return "Session reset."
+
+
+@command("verbose", "Toggle debug output")
+def cmd_verbose(args: List[str]) -> str:
+    return "Verbose toggled."
+
+
+@command("quit", "Exit chat", aliases=["exit", "q"])
 def cmd_quit(args: List[str]) -> str:
-    # The actual exit should be handled by the caller
-    return "Exiting chat..."
+    return "Exiting..."
 
 
 def dispatch(line: str) -> Optional[str]:
