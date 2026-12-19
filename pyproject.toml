@@ -244,6 +244,8 @@ ignore = [
 "strix/interface/chat_commands.py" = ["PLC0415", "ARG001", "BLE001", "S110", "PLR0911", "E501"]
 # Chat command tests: fixture-only args and lazy imports mirror the module under test.
 "tests/test_chat_commands.py" = ["ARG001", "PLC0415"]
+# Failover tests patch load_settings where execution.py reads it (package attr).
+"tests/test_failover_chain.py" = ["PLC0415", "ARG001"]
 # Stdlib HTTP handler overrides (do_GET/do_POST).
 "strix/interface/auth_cli.py" = ["N802"]
 "tests/test_codex_streaming.py" = ["N802"]

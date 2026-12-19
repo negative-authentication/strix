@@ -58,6 +58,7 @@ if TYPE_CHECKING:
     from agents.result import RunResultBase
     from agents.run_config import CallModelData, ModelInputData
 
+    from strix.config.settings import Settings
     from strix.core.agents import AgentCoordinator, Status
 
 
@@ -172,6 +173,42 @@ def _with_image_scrub(run_config: RunConfig, context: dict[str, Any]) -> RunConf
 _MAX_TRANSIENT_MODEL_RETRIES = 5
 _TRANSIENT_MODEL_RETRY_BASE_DELAY_S = 2.0
 _TRANSIENT_MODEL_RETRY_MAX_DELAY_S = 90.0
+
+
+def _failover_chain(run_config: RunConfig) -> list[str]:
+    """The configured failover models, minus the model currently in use."""
+    try:
+        from strix.config import load_settings
+
+        chain = list(load_settings().llm.failover_models)
+    except Exception:  # noqa: BLE001 - a broken settings file must not kill the scan
+        return []
+    current = _run_config_model(run_config)
+    return [name for name in chain if name and name != current]
+
+
+def _failover_run_config(
+    run_config: RunConfig, model_name: str, settings: Settings
+) -> RunConfig:
+    """A run config pointing at ``model_name`` on the same connection."""
+    from strix.config.models import provider_for_model
+    from strix.core.inputs import make_model_settings
+
+    return replace(
+        run_config,
+        model=model_name,
+        model_provider=provider_for_model(model_name, settings),
+        model_settings=make_model_settings(
+            settings.llm.reasoning_effort,
+            model_name=model_name,
+            force_required_tool_choice=settings.llm.force_required_tool_choice,
+            parallel_tool_calls=settings.llm.parallel_tool_calls,
+            request_timeout=settings.llm.timeout,
+            prompt_cache=settings.llm.prompt_cache,
+            extra_headers=settings.llm.extra_headers,
+            extra_body=settings.llm.extra_body,
+        ),
+    )
 
 
 def _model_error_status_code(exc: BaseException) -> int | None:
@@ -944,23 +981,43 @@ async def _run_cycle(  # noqa: PLR0912, PLR0915
                     resume_epoch=epoch,
                     operator_pause=True,
                 ) from exc
-            if model_retries < _MAX_TRANSIENT_MODEL_RETRIES and _is_transient_model_error(exc):
-                model_retries += 1
-                delay = _transient_model_retry_delay(model_retries)
-                logger.warning(
-                    "transient model/provider error for %s; replaying turn "
-                    "(attempt %d/%d, backoff %.1fs): %r",
-                    agent_id,
-                    model_retries,
-                    _MAX_TRANSIENT_MODEL_RETRIES,
-                    delay,
-                    exc,
-                )
-                await asyncio.sleep(delay)
-                request_log.set_retry_attempt(model_retries)
-                if session is not None:
-                    input_data = []
-                continue
+            if _is_transient_model_error(exc):
+                if model_retries < _MAX_TRANSIENT_MODEL_RETRIES:
+                    model_retries += 1
+                    delay = _transient_model_retry_delay(model_retries)
+                    logger.warning(
+                        "transient model/provider error for %s; replaying turn "
+                        "(attempt %d/%d, backoff %.1fs): %r",
+                        agent_id,
+                        model_retries,
+                        _MAX_TRANSIENT_MODEL_RETRIES,
+                        delay,
+                        exc,
+                    )
+                    await asyncio.sleep(delay)
+                    request_log.set_retry_attempt(model_retries)
+                    if session is not None:
+                        input_data = []
+                    continue
+                chain = _failover_chain(run_config)
+                if chain:
+                    from strix.config import load_settings
+
+                    settings = load_settings()
+                    failover_model = chain[0]
+                    run_config = _failover_run_config(run_config, failover_model, settings)
+                    model_retries = 0
+                    request_log.set_retry_attempt(0)
+                    logger.warning(
+                        "transient model/provider error for %s; failing over to %s: %r",
+                        agent_id,
+                        failover_model,
+                        exc,
+                    )
+                    request_log.set_failover_model(failover_model)
+                    if session is not None:
+                        input_data = []
+                    continue
             if session is not None:
                 await _salvage_stream_to_session(session, pre_run_items, stream, agent_id)
             if isinstance(exc, ProviderRefusalError):

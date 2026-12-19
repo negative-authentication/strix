@@ -36,6 +36,12 @@ class LlmSettings(BaseSettings):
     effort_models: Annotated[list[str], NoDecode] = Field(
         default_factory=list, alias="STRIX_EFFORT_LLMS"
     )
+    # Failover chain, tried in order after transient-retries on the main model
+    # are exhausted. Each entry must be servable by the same connection as the
+    # model it replaces (the main model's key/base URL are reused).
+    failover_models: Annotated[list[str], NoDecode] = Field(
+        default_factory=list, alias="STRIX_FAILOVER_LLMS"
+    )
     api_type: ApiType | None = Field(
         default=None,
         validation_alias=AliasChoices("STRIX_API_TYPE", "STRIX_FORCE_API"),
@@ -124,7 +130,7 @@ class LlmSettings(BaseSettings):
     def _normalize_case(cls, value: object) -> object:
         return _lowercase(value)
 
-    @field_validator("effort_models", mode="before")
+    @field_validator("effort_models", "failover_models", mode="before")
     @classmethod
     def _split_effort_models(cls, value: object) -> object:
         """Accept a comma-separated list or a JSON array of model names."""

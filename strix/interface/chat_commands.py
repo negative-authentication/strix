@@ -299,12 +299,8 @@ def cmd_routing(args: list[str]) -> str:
         lines.append(f"  Effort ladder (low→high): {ladder}")
     else:
         lines.append("  Effort ladder: (single model for all agents)")
-    data, _ = _read_config()
-    failover = data.get("env", {}).get(_FAILOVER_NAME)
-    if failover:
-        lines.append(
-            f"  Failover chain: {' → '.join(failover) if isinstance(failover, list) else failover}"
-        )
+    if llm.failover_models:
+        lines.append(f"  Failover chain: {' → '.join(llm.failover_models)}")
     else:
         lines.append("  Failover chain: (none configured — retries only)")
     if llm.input_cost_per_mtok is not None or llm.output_cost_per_mtok is not None:
@@ -347,19 +343,22 @@ def cmd_effort(args: list[str]) -> str:
 @command("failover", "Show or set the failover model chain")
 def cmd_failover(args: list[str]) -> str:
     if not args:
-        data, _ = _read_config()
-        chain = data.get("env", {}).get(_FAILOVER_NAME)
+        try:
+            from strix.config import load_settings
+
+            chain = load_settings().llm.failover_models
+        except Exception:
+            chain = []
         if not chain:
             return "No failover chain configured (retries only, no model switch).\nUsage: !failover <model1> <model2> … tried in order; or !failover clear"
-        chain_list = chain if isinstance(chain, list) else [chain]
-        return "Failover chain (tried in order):\n  " + "\n  ".join(chain_list)
+        return "Failover chain (tried in order):\n  " + "\n  ".join(chain)
     if args == ["clear"]:
         return _persist_env_key(_FAILOVER_NAME, None)
     models = [a for a in args if not a.startswith("-")]
     if not models:
         return "Usage: !failover <model1> <model2> … — or !failover clear"
     value = ",".join(models)
-    return _persist_env_key(_FAILOVER_NAME, value)
+    return _warn_env_override(_persist_env_key(_FAILOVER_NAME, value))
 
 
 @command("theme", "Switch chat UI theme")

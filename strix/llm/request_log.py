@@ -74,6 +74,7 @@ class LlmCallContext:
     agent_id: str | None = None
     agent_name: str | None = None
     retry_attempt: int = 0
+    failover_model: str | None = None
 
 
 @dataclass(frozen=True)
@@ -103,6 +104,7 @@ class LlmRequestEvent:
     agent_id: str | None = None
     agent_name: str | None = None
     retry_attempt: int = 0
+    failover_model: str | None = None
     # Serialized JSON body sizes, not on-the-wire bytes.
     request_bytes: int | None = None
     response_bytes: int | None = None
@@ -146,6 +148,11 @@ def reset_call_context(token: Token[LlmCallContext]) -> None:
 def set_retry_attempt(attempt: int) -> None:
     """Stamp subsequent calls with the turn-replay number (0 = first try)."""
     _call_context.set(replace(current_call_context(), retry_attempt=attempt))
+
+
+def set_failover_model(model: str | None) -> None:
+    """Stamp subsequent calls with the failover model now in use (None = main)."""
+    _call_context.set(replace(current_call_context(), failover_model=model))
 
 
 @dataclass
@@ -723,6 +730,7 @@ def event_from_litellm(
         agent_id=context.agent_id,
         agent_name=context.agent_name,
         retry_attempt=context.retry_attempt,
+        failover_model=context.failover_model,
         request_bytes=json_size(_litellm_request_body(kwargs)),
         time_to_first_token_ms=ttft_ms,
         response_headers=headers_from_response(reply_headers),
@@ -1073,6 +1081,7 @@ class RequestLoggingModel(Model):
             agent_id=context.agent_id,
             agent_name=context.agent_name,
             retry_attempt=context.retry_attempt,
+            failover_model=context.failover_model,
             request_bytes=request.size,
             time_to_first_token_ms=ttft_ms,
             finish_reason=finish_reason,
@@ -1451,6 +1460,7 @@ __all__ = [
     "request_id_from_reply",
     "request_id_from_text",
     "reset_call_context",
+    "set_failover_model",
     "set_retry_attempt",
     "unregister_sink",
 ]
